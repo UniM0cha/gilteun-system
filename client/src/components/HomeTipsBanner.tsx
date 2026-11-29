@@ -90,7 +90,7 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="max-w-2xl sm:max-w-2xl h-[min(82dvh,680px)] max-h-[88dvh] flex flex-col p-0 gap-0 overflow-hidden"
+          className="w-[calc(100%-2rem)] max-w-3xl sm:max-w-3xl h-[88dvh] flex flex-col p-0 gap-0 overflow-hidden"
           showCloseButton={false}
         >
           <TipsModalContent key={openSession} open={open} onClose={() => setOpen(false)} />

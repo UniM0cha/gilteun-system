@@ -93,7 +93,7 @@ describe("HomeTipsBanner", () => {
     expect(slides[0]?.getAttribute("data-tip-active")).toBe("true");
 
     const dialogContent = document.body.querySelector("[data-slot='dialog-content']");
-    expect(dialogContent?.className).toContain("h-[min(82dvh,680px)]");
+    expect(dialogContent?.className).toContain("h-[88dvh]");
 
     const images = Array.from(document.body.querySelectorAll("img"));
     expect(images.length).toBeGreaterThan(0);
