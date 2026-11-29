@@ -14,6 +14,8 @@ interface UseSheetPageMotionOptions {
   reducedMotion?: boolean;
   isPageReady?: (page: number) => boolean;
   onAwaitPage?: (page: number) => void;
+  animateNonAdjacent?: boolean;
+  axisThreshold?: Partial<Record<"mouse" | "touch" | "pen", number>>;
 }
 
 const COMMIT_THRESHOLD_RATIO = 0.25;
@@ -37,6 +39,8 @@ export function useSheetPageMotion({
   reducedMotion = false,
   isPageReady,
   onAwaitPage,
+  animateNonAdjacent = false,
+  axisThreshold,
 }: UseSheetPageMotionOptions) {
   const x = useMotionValue(0);
   const [containerWidth, setContainerWidth] = useState(0);
@@ -81,6 +85,7 @@ export function useSheetPageMotion({
   }, [currentPage, isDragging]);
 
   useEffect(() => {
+    if (!enabled) return;
     const el = containerRef.current;
     if (!el) return;
     setContainerWidth(el.clientWidth);
@@ -95,7 +100,7 @@ export function useSheetPageMotion({
     return () => {
       ro.disconnect();
     };
-  }, [containerRef]);
+  }, [containerRef, enabled]);
 
   const stopAnimation = useCallback(() => {
     if (animationRef.current) {
@@ -210,7 +215,7 @@ export function useSheetPageMotion({
         return;
       }
 
-      if (Math.abs(nextPage - fromPage) !== 1) {
+      if (!animateNonAdjacent && Math.abs(nextPage - fromPage) !== 1) {
         baseOffsetRef.current = 0;
         committedPageRef.current = nextPage;
         x.set(0);
@@ -231,6 +236,7 @@ export function useSheetPageMotion({
       setActiveTargetPage(nextPage);
       setActiveDirection(dir);
       directionRef.current = dir;
+      previewX.jump(x.get() + dir * w);
 
       const targetX = -dir * w;
       inFlightRef.current = { target: nextPage, dir };
@@ -250,14 +256,27 @@ export function useSheetPageMotion({
       onCommitPage,
       resetPreview,
       x,
+      previewX,
       reducedMotion,
+      animateNonAdjacent,
       isPageReady,
       onAwaitPage,
     ],
   );
 
+  const stepPageWithMotion = useCallback(
+    (delta: -1 | 1): boolean => {
+      const base = inFlightRef.current ? inFlightRef.current.target : committedPageRef.current;
+      const nextPage = base + delta;
+      if (nextPage < 0 || nextPage >= pageCount) return false;
+      goToPageWithMotion(nextPage);
+      return true;
+    },
+    [pageCount, goToPageWithMotion],
+  );
+
   const bindPageDrag = useDrag(
-    ({ active, movement: [mx], velocity: [vx], direction: [dx], cancel, first, last, tap }) => {
+    ({ active, movement: [mx], velocity: [vx], direction: [dx], cancel, first, last, tap, event }) => {
       if (tap) return;
 
       if (!enabled || pageCount <= 1) {
@@ -331,11 +350,16 @@ export function useSheetPageMotion({
         // `!==` 게이트로 비교하면 같은 방향 연속 플릭에서 방향/타깃이 복구되지 않는다.
         // directionRef는 매 프레임 동기화(previewX 즉시 보정), state는 무조건 set
         // (값이 같으면 React가 리렌더를 bail-out 하므로 비용 없음).
-        directionRef.current = targetReady ? intendedDir : null;
+        const nextDir = targetReady ? intendedDir : null;
+        const nextX = targetReady ? baseOffsetRef.current + offset : 0;
+        directionRef.current = nextDir;
         setActiveTargetPage(targetReady ? intendedTarget : null);
-        setActiveDirection(targetReady ? intendedDir : null);
+        setActiveDirection(nextDir);
         // baseOffset은 인터럽트로 이어받은 드래그의 시작 좌표(일반 드래그는 0).
-        x.set(targetReady ? baseOffsetRef.current + offset : 0);
+        x.set(nextX);
+        if (nextDir !== null) {
+          previewX.jump(nextX + nextDir * w);
+        }
       }
 
       if (last) {
@@ -346,7 +370,8 @@ export function useSheetPageMotion({
           markSuppressNextClick();
         }
 
-        if (intendedTarget === null) {
+        const isCancelled = event?.type === "pointercancel" || event?.type === "touchcancel";
+        if (isCancelled || intendedTarget === null) {
           resetPreview();
           animateTo(0, SNAP_DURATION, () => {
             baseOffsetRef.current = 0;
@@ -388,7 +413,9 @@ export function useSheetPageMotion({
     {
       axis: "x",
       filterTaps: true,
+      pointer: { keys: false },
       eventOptions: { passive: false },
+      ...(axisThreshold ? { axisThreshold } : {}),
     },
   );
 
@@ -416,6 +443,7 @@ export function useSheetPageMotion({
     suppressNextClickRef,
     bindPageDrag,
     goToPageWithMotion,
+    stepPageWithMotion,
     cancelPageMotion,
   };
 }

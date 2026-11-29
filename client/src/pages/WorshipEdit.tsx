@@ -59,6 +59,10 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 
+const PREVIEW_MAX_W =
+  "min(calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 64rem)";
+const PREVIEW_MAX_H = "calc(100dvh - 8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
+
 function SortableSheetItem({
   sheet,
   index,
@@ -81,6 +85,19 @@ function SortableSheetItem({
   onCancelEdit: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sheet.id });
+  const [loadedRatio, setLoadedRatio] = useState<{ path: string; ratio: number } | null>(null);
+  const sheetRatio = loadedRatio?.path === sheet.imagePath ? loadedRatio.ratio : null;
+
+  const recordSheetRatio = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img || !sheet.imagePath || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+      const ratio = img.naturalWidth / img.naturalHeight;
+      setLoadedRatio((prev) =>
+        prev && prev.path === sheet.imagePath && prev.ratio === ratio ? prev : { path: sheet.imagePath, ratio },
+      );
+    },
+    [sheet.imagePath],
+  );
 
   const isEditing = editingId === sheet.id;
 
@@ -115,36 +132,57 @@ function SortableSheetItem({
                 }
                 nativeButton={false}
               >
-                <img src={`/uploads/${sheet.imagePath}`} alt={sheet.title} className="w-full h-full object-cover" />
+                <img
+                  ref={recordSheetRatio}
+                  src={`/uploads/${sheet.imagePath}`}
+                  alt={sheet.title}
+                  onLoad={(e) => recordSheetRatio(e.currentTarget)}
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/60 to-transparent p-2 flex items-center justify-center">
                   <Eye className="size-4 text-white" />
                 </div>
               </DialogTrigger>
-              {/* stock DialogContent는 sm:max-w-sm·bg-popover·ring-1·p-4가 기본이므로,
-                  악보 원본을 크게 보여주는 이 미리보기는 sm 분기까지 함께 덮어써야 한다. */}
+              {/* stock DialogContent는 grid·w-full·sm:max-w-sm·bg-popover·ring-1·p-4가 기본이므로
+                  투명 오버레이형 미리보기는 sm 분기까지 함께 덮어쓴다.
+                  iPadOS Safari에서 비확정 부모(flex-col items-center) + img max-w-full 조합이
+                  이미지를 과도하게 축소하는 문제를 피하기 위해 비율 기반 확정 뷰포트 크기를 준다. */}
               <DialogContent
-                className="max-w-5xl bg-transparent p-0 shadow-none ring-0 sm:max-w-5xl"
+                className="pointer-events-none flex w-fit max-w-none flex-col items-center gap-4 bg-transparent p-0 shadow-none ring-0 sm:max-w-none"
                 showCloseButton={false}
               >
                 <DialogTitle className="sr-only">{sheet.title} 미리보기</DialogTitle>
-                <div className="relative flex flex-col items-center">
-                  {/* 악보가 화면을 거의 채우면 바깥(백드롭)을 눌러 닫기 어려우므로 악보 우측 상단에 닫기 버튼을 둔다.
-                      래퍼가 이미지 크기로 줄어들어야 버튼이 다이얼로그 폭이 아닌 악보 모서리에 붙는다. */}
-                  <div className="relative">
-                    <img
-                      src={`/uploads/${sheet.imagePath}`}
-                      alt={sheet.title}
-                      className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-lg"
-                    />
-                    <DialogClose
-                      title="닫기"
-                      className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/70 text-white outline-none transition-colors hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <X className="size-5" />
-                      <span className="sr-only">닫기</span>
-                    </DialogClose>
-                  </div>
-                  <div className="mt-4 rounded-full bg-black/70 px-6 py-3 font-medium text-white">{sheet.title}</div>
+                <div
+                  className="pointer-events-auto relative"
+                  style={
+                    sheetRatio
+                      ? {
+                          width: `min(${PREVIEW_MAX_W}, calc((${PREVIEW_MAX_H}) * ${sheetRatio}))`,
+                          height: `min(${PREVIEW_MAX_H}, calc(${PREVIEW_MAX_W} / ${sheetRatio}))`,
+                        }
+                      : undefined
+                  }
+                >
+                  <img
+                    src={`/uploads/${sheet.imagePath}`}
+                    alt={sheet.title}
+                    onLoad={(e) => recordSheetRatio(e.currentTarget)}
+                    className={
+                      sheetRatio
+                        ? "block size-full rounded-lg shadow-lg"
+                        : "block h-auto w-auto max-h-[calc(100dvh-8rem)] max-w-[min(calc(100vw-2rem),64rem)] rounded-lg shadow-lg"
+                    }
+                  />
+                  <DialogClose
+                    title="닫기"
+                    className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/70 text-white outline-none transition-colors hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <X className="size-5" />
+                    <span className="sr-only">닫기</span>
+                  </DialogClose>
+                </div>
+                <div className="pointer-events-auto max-w-[calc(100vw-2rem)] truncate rounded-full bg-black/70 px-6 py-3 font-medium text-white">
+                  {sheet.title}
                 </div>
               </DialogContent>
             </Dialog>
