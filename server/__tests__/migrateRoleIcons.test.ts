@@ -15,7 +15,7 @@ describe("resolveRoleIcon", () => {
     expect(resolveRoleIcon("기타", "🎸")).toBe("icon:guitar-acoustic");
     expect(resolveRoleIcon("어쿠스틱", "🎸")).toBe("icon:guitar-acoustic");
     expect(resolveRoleIcon("일렉", "🎸")).toBe("icon:guitar-electric");
-    expect(resolveRoleIcon("베이스", "🎸")).toBe("icon:clef-bass");
+    expect(resolveRoleIcon("베이스", "🎸")).toBe("icon:guitar-bass");
     expect(resolveRoleIcon("바이올린", "🎻")).toBe("icon:violin");
     expect(resolveRoleIcon("보컬", "🎵")).toBe("icon:music");
     expect(resolveRoleIcon("목사님", "📖")).toBe("icon:book-open-text");

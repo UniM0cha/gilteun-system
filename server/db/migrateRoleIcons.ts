@@ -2,7 +2,7 @@ import { sqlite } from ".";
 
 const NAME_KEYWORD_RULES: Array<[RegExp, string]> = [
   [/일렉|electric/i, "icon:guitar-electric"],
-  [/베이스|bass/i, "icon:clef-bass"],
+  [/베이스|bass/i, "icon:guitar-bass"],
   [/어쿠스틱|통기타|기타|acoustic|guitar/i, "icon:guitar-acoustic"],
   [/바이올린|첼로|비올라|현악|violin|cello|string/i, "icon:violin"],
   [/세컨|신디|신스|synth/i, "icon:keyboard-music"],

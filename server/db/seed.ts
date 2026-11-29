@@ -38,7 +38,7 @@ async function seed() {
     { id: nanoid(), name: "건반", icon: "icon:piano" },
     { id: nanoid(), name: "드럼", icon: "icon:drum" },
     { id: nanoid(), name: "기타", icon: "icon:guitar-acoustic" },
-    { id: nanoid(), name: "베이스", icon: "icon:clef-bass" },
+    { id: nanoid(), name: "베이스", icon: "icon:guitar-bass" },
     { id: nanoid(), name: "보컬", icon: "icon:music" },
     { id: nanoid(), name: "목사님", icon: "icon:book-open-text" },
   ];

@@ -1,16 +1,9 @@
 // @vitest-environment happy-dom
-import { act, type HTMLAttributes } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FEATURE_TIPS, LATEST_TIP_VERSION } from "@/data/tips";
 import { HomeTipsBanner } from "./HomeTipsBanner";
-
-vi.mock("motion/react", () => ({
-  motion: {
-    div: ({ children, ...props }: HTMLAttributes<HTMLDivElement>) => <div {...props}>{children}</div>,
-  },
-  useReducedMotion: () => true,
-}));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -79,6 +72,17 @@ describe("HomeTipsBanner", () => {
 
     expect(document.body.textContent).toContain(`1 / ${FEATURE_TIPS.length}`);
     expect(document.body.textContent).toContain(FEATURE_TIPS[0].steps![0].title);
+
+    const dialogContent = document.body.querySelector("[data-slot='dialog-content']");
+    expect(dialogContent?.className).toContain("h-[min(82dvh,680px)]");
+
+    const images = Array.from(document.body.querySelectorAll("img"));
+    expect(images.length).toBeGreaterThan(0);
+    for (const img of images) {
+      expect(img.getAttribute("width")).toBeTruthy();
+      expect(img.getAttribute("height")).toBeTruthy();
+      expect(img.getAttribute("loading")).not.toBe("lazy");
+    }
   });
 
   it("다음·이전·점 인디케이터로 슬라이드를 이동하고 마지막에서 닫기 버튼으로 닫는다", async () => {

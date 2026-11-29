@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Lightbulb, ChevronRight, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useSwipeable } from "react-swipeable";
 import { FEATURE_TIPS, LATEST_TIP_VERSION } from "@/data/tips";
 import { cn } from "@/lib/utils";
@@ -33,10 +32,9 @@ interface HomeTipsBannerProps {
 export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
   const [hasUnreadNew, setHasUnreadNew] = useState(() => !hasSeenLatestTips());
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const hasPreloadedRef = useRef(false);
 
   const latestTip = FEATURE_TIPS[0];
   const currentTip = FEATURE_TIPS[index];
@@ -46,7 +44,6 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(FEATURE_TIPS.length - 1, nextIndex));
       if (clamped === index) return;
-      setDirection(clamped > index ? 1 : -1);
       setIndex(clamped);
       if (bodyRef.current) {
         bodyRef.current.scrollTop = 0;
@@ -94,9 +91,21 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, index, goToSlide]);
 
+  useEffect(() => {
+    if (!open || hasPreloadedRef.current) return;
+    hasPreloadedRef.current = true;
+    for (const tip of FEATURE_TIPS) {
+      for (const step of tip.steps ?? []) {
+        if (step.imageSrc) {
+          const img = new Image();
+          img.src = step.imageSrc;
+        }
+      }
+    }
+  }, [open]);
+
   const handleOpen = () => {
     setIndex(0);
-    setDirection(1);
     setOpen(true);
     if (hasUnreadNew) {
       setHasUnreadNew(false);
@@ -134,7 +143,7 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          className="max-w-2xl sm:max-w-2xl max-h-[88dvh] flex flex-col p-0 gap-0 overflow-hidden"
+          className="max-w-2xl sm:max-w-2xl h-[min(82dvh,680px)] max-h-[88dvh] flex flex-col p-0 gap-0 overflow-hidden"
           showCloseButton={false}
         >
           {/* 고정 헤더 */}
@@ -164,12 +173,7 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
             ref={setBodyRefs}
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6"
           >
-            <motion.div
-              key={currentTip.id}
-              initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.33, 1, 0.68, 1] }}
-            >
+            <div key={currentTip.id}>
               <DialogTitle className="text-base sm:text-lg font-bold leading-snug">{currentTip.title}</DialogTitle>
               <DialogDescription className="mt-1.5 text-sm leading-relaxed">{currentTip.description}</DialogDescription>
 
@@ -194,8 +198,10 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
                             <img
                               src={step.imageSrc}
                               alt={step.imageAlt ?? step.title}
-                              className="w-full h-auto object-contain select-none"
-                              loading="lazy"
+                              width={step.imageWidth}
+                              height={step.imageHeight}
+                              className="block w-full h-auto object-contain select-none"
+                              decoding="async"
                               draggable={false}
                             />
                           </div>
@@ -205,7 +211,7 @@ export function HomeTipsBanner({ className }: HomeTipsBannerProps) {
                   </ol>
                 </div>
               )}
-            </motion.div>
+            </div>
           </div>
 
           {/* 고정 푸터 */}
